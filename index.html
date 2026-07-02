@@ -1,0 +1,491 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>부자 계산기</title>
+<style>
+  :root {
+    --surface-1: #fcfcfb;
+    --page: #f9f9f7;
+    --text-primary: #0b0b0b;
+    --text-secondary: #52514e;
+    --text-muted: #898781;
+    --grid: #e1e0d9;
+    --baseline: #c3c2b7;
+    --border: rgba(11,11,11,0.10);
+    --series-1: #2a78d6;  /* 원금 */
+    --series-2: #1baf7a;  /* 복리 수익 */
+    --good: #006300;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --surface-1: #1a1a19;
+      --page: #0d0d0d;
+      --text-primary: #ffffff;
+      --text-secondary: #c3c2b7;
+      --text-muted: #898781;
+      --grid: #2c2c2a;
+      --baseline: #383835;
+      --border: rgba(255,255,255,0.10);
+      --series-1: #3987e5;
+      --series-2: #199e70;
+      --good: #0ca30c;
+    }
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    background: var(--page);
+    color: var(--text-primary);
+    line-height: 1.5;
+    padding: 24px 16px 48px;
+  }
+  .wrap { max-width: 760px; margin: 0 auto; }
+  header h1 { font-size: 24px; font-weight: 700; }
+  header p { color: var(--text-secondary); font-size: 14px; margin-top: 4px; }
+
+  .tabs { display: flex; gap: 4px; margin: 20px 0 16px; border-bottom: 1px solid var(--border); }
+  .tabs button {
+    font: inherit; font-size: 14px; font-weight: 600;
+    color: var(--text-muted);
+    background: none; border: none; cursor: pointer;
+    padding: 10px 14px; border-bottom: 2px solid transparent;
+    margin-bottom: -1px;
+  }
+  .tabs button[aria-selected="true"] { color: var(--text-primary); border-bottom-color: var(--text-primary); }
+  .tabs button:hover { color: var(--text-primary); }
+
+  .panel { display: none; }
+  .panel.active { display: block; }
+
+  .card {
+    background: var(--surface-1);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+    margin-bottom: 16px;
+  }
+  .inputs { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 14px; }
+  .field label { display: block; font-size: 12px; color: var(--text-secondary); margin-bottom: 4px; }
+  .field input {
+    width: 100%; font: inherit; font-size: 15px;
+    color: var(--text-primary); background: var(--page);
+    border: 1px solid var(--border); border-radius: 8px;
+    padding: 8px 10px;
+  }
+  .field input:focus { outline: 2px solid var(--series-1); outline-offset: -1px; }
+  .field .hint { font-size: 11px; color: var(--text-muted); margin-top: 3px; min-height: 14px; }
+
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+  .tile { padding: 4px 0; }
+  .tile .label { font-size: 12px; color: var(--text-secondary); display: flex; align-items: center; gap: 6px; }
+  .tile .swatch { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+  .tile .value { font-size: 22px; font-weight: 600; margin-top: 2px; }
+  .tile.hero { grid-column: 1 / -1; }
+  .tile.hero .value { font-size: 34px; }
+  .tile .sub { font-size: 12px; color: var(--text-muted); }
+
+  .chart-box { position: relative; }
+  .chart-head { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+  .chart-head h2 { font-size: 14px; font-weight: 600; }
+  .legend { display: flex; gap: 14px; font-size: 12px; color: var(--text-secondary); }
+  .legend .key { display: inline-flex; align-items: center; gap: 5px; }
+  .legend .key i { width: 12px; height: 12px; border-radius: 3px; }
+  svg { display: block; width: 100%; height: auto; }
+  .tooltip {
+    position: absolute; pointer-events: none; display: none;
+    background: var(--surface-1); border: 1px solid var(--border);
+    border-radius: 8px; padding: 8px 10px; font-size: 12px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.12); min-width: 150px; z-index: 5;
+  }
+  .tooltip .t-title { color: var(--text-muted); margin-bottom: 4px; }
+  .tooltip .row { display: flex; align-items: center; gap: 6px; margin-top: 2px; }
+  .tooltip .row i { width: 10px; height: 2px; border-radius: 1px; flex: none; }
+  .tooltip .row .v { font-weight: 600; }
+  .tooltip .row .n { color: var(--text-secondary); margin-left: auto; padding-left: 10px; }
+
+  .note { font-size: 12px; color: var(--text-muted); margin-top: 12px; }
+  .linkbtn {
+    font: inherit; font-size: 13px; font-weight: 600;
+    color: var(--series-1); background: none; border: none;
+    cursor: pointer; padding: 0; margin-top: 10px;
+  }
+  .toggle-table {
+    font: inherit; font-size: 12px; color: var(--text-secondary);
+    background: none; border: 1px solid var(--border); border-radius: 6px;
+    padding: 3px 10px; cursor: pointer;
+  }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 10px; }
+  th, td { text-align: right; padding: 6px 8px; border-bottom: 1px solid var(--grid); font-variant-numeric: tabular-nums; }
+  th:first-child, td:first-child { text-align: left; }
+  th { color: var(--text-secondary); font-weight: 600; }
+  #dataTable { display: none; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>부자 계산기</h1>
+    <p>시간과 복리가 내 노후를 어떻게 먹여 살리는지, 숫자로 확인하기</p>
+  </header>
+
+  <div class="tabs" role="tablist">
+    <button role="tab" aria-selected="true" data-tab="grow">미래 자산</button>
+    <button role="tab" aria-selected="false" data-tab="pmt">필요 월 적립금</button>
+    <button role="tab" aria-selected="false" data-tab="fire">경제적 자유</button>
+  </div>
+
+  <!-- 탭 1: 미래 자산 -->
+  <section class="panel active" id="panel-grow">
+    <div class="card">
+      <div class="inputs">
+        <div class="field"><label for="g-age">현재 나이 (만)</label><input id="g-age" type="number" value="30" min="1" max="99"><div class="hint"></div></div>
+        <div class="field"><label for="g-retire">은퇴 나이</label><input id="g-retire" type="number" value="60" min="2" max="100"><div class="hint" id="g-years"></div></div>
+        <div class="field"><label for="g-p0">현재 자산 (만원)</label><input id="g-p0" type="number" value="1000" min="0"><div class="hint" id="g-p0-hint"></div></div>
+        <div class="field"><label for="g-pmt">월 적립금 (만원)</label><input id="g-pmt" type="number" value="50" min="0"><div class="hint">매달 꾸준히 투자할 금액</div></div>
+        <div class="field"><label for="g-rate">연 수익률 (%)</label><input id="g-rate" type="number" value="7" min="0" max="30" step="0.5"><div class="hint">전세계 주식 명목 ~7% · 오늘 가치로 보려면 실질 4~5%</div></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="tiles">
+        <div class="tile hero"><div class="label">은퇴 시점 자산</div><div class="value" id="g-total">—</div><div class="sub" id="g-total-sub"></div></div>
+        <div class="tile"><div class="label"><span class="swatch" style="background:var(--series-1)"></span>내가 넣은 원금</div><div class="value" id="g-principal">—</div></div>
+        <div class="tile"><div class="label"><span class="swatch" style="background:var(--series-2)"></span>시간이 벌어준 돈</div><div class="value" id="g-interest">—</div></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="chart-head">
+        <h2 id="chart-title">자산 성장 곡선</h2>
+        <div style="display:flex;gap:12px;align-items:center">
+          <div class="legend">
+            <span class="key"><i style="background:var(--series-1)"></i>원금</span>
+            <span class="key"><i style="background:var(--series-2)"></i>복리 수익</span>
+          </div>
+          <button class="toggle-table" id="btnTable">표로 보기</button>
+        </div>
+      </div>
+      <div class="chart-box">
+        <svg id="chart" viewBox="0 0 720 300" role="img" aria-labelledby="chart-title"></svg>
+        <div class="tooltip" id="tooltip"></div>
+      </div>
+      <div id="dataTable"></div>
+      <p class="note">가정: 월복리, 수익률 고정, 세금·수수료 미반영. 과거 수익률은 미래를 보장하지 않습니다.</p>
+    </div>
+  </section>
+
+  <!-- 탭 2: 필요 월 적립금 -->
+  <section class="panel" id="panel-pmt">
+    <div class="card">
+      <div class="inputs">
+        <div class="field"><label for="p-p0">현재 자산 (만원)</label><input id="p-p0" type="number" value="1000" min="0"><div class="hint" id="p-p0-hint"></div></div>
+        <div class="field"><label for="p-goal">목표 금액 (만원)</label><input id="p-goal" type="number" value="100000" min="1"><div class="hint" id="p-goal-hint"></div></div>
+        <div class="field"><label for="p-years">모으는 기간 (년)</label><input id="p-years" type="number" value="20" min="1" max="80"><div class="hint"></div></div>
+        <div class="field"><label for="p-rate">연 수익률 (%)</label><input id="p-rate" type="number" value="5" min="0" max="30" step="0.5"><div class="hint">목표가 오늘 가치면 실질 수익률(명목−물가)로</div></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="tiles">
+        <div class="tile hero"><div class="label">필요 월 적립금</div><div class="value" id="p-result">—</div><div class="sub" id="p-result-sub"></div></div>
+      </div>
+      <p class="note">가정: 월복리, 수익률 고정, 세금·수수료 미반영.</p>
+    </div>
+  </section>
+
+  <!-- 탭 3: 경제적 자유 -->
+  <section class="panel" id="panel-fire">
+    <div class="card">
+      <div class="inputs">
+        <div class="field"><label for="f-living">희망 월 생활비 (만원)</label><input id="f-living" type="number" value="300" min="1"><div class="hint">은퇴 후 한 달에 쓰고 싶은 금액</div></div>
+        <div class="field"><label for="f-other">연금 등 월 기타소득 (만원)</label><input id="f-other" type="number" value="0" min="0"><div class="hint">국민연금 등 예상 월 수령액 (없으면 0)</div></div>
+        <div class="field"><label for="f-rate">은퇴 후 연 수익률 (%)</label><input id="f-rate" type="number" value="7" min="0" max="30" step="0.5"><div class="hint">보수적으로 7% 권장</div></div>
+        <div class="field"><label for="f-infl">물가 상승률 (%)</label><input id="f-infl" type="number" value="3" min="0" max="20" step="0.5"><div class="hint"></div></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="tiles">
+        <div class="tile hero"><div class="label">경제적 자유에 필요한 자산</div><div class="value" id="f-result">—</div><div class="sub" id="f-result-sub"></div></div>
+      </div>
+      <p class="note">원금을 깨지 않고, 실질 수익률(수익률 − 물가 상승률)만큼만 매달 꺼내 쓰는 구조입니다. 실질 수익률이 0 이하가 되면 원금이 줄어듭니다.</p>
+      <button class="linkbtn" id="f-to-pmt">이 금액을 목표로 필요 월 적립금 계산하기 →</button>
+    </div>
+  </section>
+</div>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+
+/* ---------- 숫자 포맷: 만원 단위 → "5억 4,893만 원" ---------- */
+function fmtMan(man) {
+  if (!isFinite(man)) return "—";
+  man = Math.round(man);
+  const sign = man < 0 ? "-" : "";
+  man = Math.abs(man);
+  const eok = Math.floor(man / 10000);
+  const rest = man % 10000;
+  if (eok > 0 && rest > 0) return sign + eok.toLocaleString() + "억 " + rest.toLocaleString() + "만 원";
+  if (eok > 0) return sign + eok.toLocaleString() + "억 원";
+  return sign + rest.toLocaleString() + "만 원";
+}
+function fmtShort(man) { // 축 눈금용: "5억", "5,000만"
+  man = Math.round(man);
+  if (man === 0) return "0";
+  if (man % 10000 === 0) return (man / 10000).toLocaleString() + "억";
+  if (man >= 10000) return (man / 10000).toLocaleString(undefined, {maximumFractionDigits:1}) + "억";
+  return man.toLocaleString() + "만";
+}
+
+/* ---------- 금융 수식 (월복리, 단위: 만원) ---------- */
+function futureValue(p0, pmt, years, annualRate) {
+  const i = annualRate / 100 / 12, n = Math.round(years * 12);
+  if (i === 0) return p0 + pmt * n;
+  const g = Math.pow(1 + i, n);
+  return p0 * g + pmt * (g - 1) / i;
+}
+function requiredPmt(p0, goal, years, annualRate) {
+  const i = annualRate / 100 / 12, n = Math.round(years * 12);
+  if (n <= 0) return NaN;
+  if (i === 0) return Math.max(0, (goal - p0) / n);
+  const g = Math.pow(1 + i, n);
+  return Math.max(0, (goal - p0 * g) * i / (g - 1));
+}
+
+/* ---------- 입력 읽기 ---------- */
+const num = id => { const v = parseFloat($(id).value); return isFinite(v) ? v : 0; };
+
+/* ---------- 탭 1: 미래 자산 + 차트 ---------- */
+let growData = [];
+function calcGrow() {
+  const age = num("g-age"), retire = num("g-retire");
+  const p0 = num("g-p0"), pmt = num("g-pmt"), rate = num("g-rate");
+  const years = retire - age;
+  $("g-years").textContent = years > 0 ? years + "년 남음" : "은퇴 나이가 현재 나이보다 커야 해요";
+  $("g-p0-hint").textContent = p0 > 0 ? "= " + fmtMan(p0) : "";
+  if (years <= 0) { growData = []; drawChart(); return; }
+
+  growData = [];
+  for (let t = 0; t <= years; t++) {
+    const principal = p0 + pmt * 12 * t;
+    const total = futureValue(p0, pmt, t, rate);
+    growData.push({ age: age + t, principal, total, interest: total - principal });
+  }
+  const last = growData[growData.length - 1];
+  $("g-total").textContent = fmtMan(last.total);
+  $("g-total-sub").textContent = retire + "세, " + years + "년 뒤";
+  $("g-principal").textContent = fmtMan(last.principal);
+  $("g-interest").textContent = fmtMan(last.interest);
+  drawChart();
+  renderTable();
+}
+
+/* ---------- 차트 (원금 + 복리 수익 누적 영역) ---------- */
+const SVG_NS = "http://www.w3.org/2000/svg";
+const M = { top: 18, right: 96, bottom: 30, left: 56 };
+const W = 720, H = 300;
+const css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+
+function niceStep(max) {
+  const raw = max / 5;
+  const pow = Math.pow(10, Math.floor(Math.log10(raw)));
+  for (const m of [1, 2, 2.5, 5, 10]) if (raw <= m * pow) return m * pow;
+  return 10 * pow;
+}
+function el(tag, attrs) {
+  const e = document.createElementNS(SVG_NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  return e;
+}
+
+function drawChart() {
+  const svg = $("chart");
+  svg.textContent = "";
+  if (growData.length < 2) return;
+
+  const c1 = css("--series-1"), c2 = css("--series-2");
+  const surface = css("--surface-1");
+  const maxV = Math.max(...growData.map(d => d.total)) || 1;
+  const step = niceStep(maxV);
+  const yMax = Math.ceil(maxV / step) * step;
+  const x0 = growData[0].age, x1 = growData[growData.length - 1].age;
+  const px = a => M.left + (a - x0) / (x1 - x0) * (W - M.left - M.right);
+  const py = v => H - M.bottom - v / yMax * (H - M.top - M.bottom);
+
+  // 가로 그리드 + y 눈금
+  for (let v = 0; v <= yMax + 1e-9; v += step) {
+    svg.appendChild(el("line", { x1: M.left, x2: W - M.right, y1: py(v), y2: py(v),
+      stroke: v === 0 ? css("--baseline") : css("--grid"), "stroke-width": 1 }));
+    const t = el("text", { x: M.left - 8, y: py(v) + 4, "text-anchor": "end",
+      "font-size": 11, fill: css("--text-muted"), "font-variant-numeric": "tabular-nums" });
+    t.textContent = fmtShort(v);
+    svg.appendChild(t);
+  }
+  // x 눈금 (나이, 최대 8개)
+  const xTickEvery = Math.max(1, Math.ceil((x1 - x0) / 8));
+  for (let a = x0; a <= x1; a += xTickEvery) {
+    const t = el("text", { x: px(a), y: H - M.bottom + 18, "text-anchor": "middle",
+      "font-size": 11, fill: css("--text-muted") });
+    t.textContent = a + "세";
+    svg.appendChild(t);
+  }
+
+  // 영역: 원금(아래 밴드), 복리 수익(원금선~총자산선 밴드)
+  const line = key => growData.map((d, i) => (i ? "L" : "M") + px(d.age).toFixed(1) + " " + py(d[key]).toFixed(1)).join(" ");
+  const lineRev = key => growData.slice().reverse().map(d => "L" + px(d.age).toFixed(1) + " " + py(d[key]).toFixed(1)).join(" ");
+
+  const areaPrincipal = line("principal") + " L" + px(x1).toFixed(1) + " " + py(0) + " L" + px(x0).toFixed(1) + " " + py(0) + " Z";
+  svg.appendChild(el("path", { d: areaPrincipal, fill: c1, opacity: 0.1 }));
+  const areaInterest = line("total") + lineRev("principal") + " Z";
+  svg.appendChild(el("path", { d: areaInterest, fill: c2, opacity: 0.1 }));
+
+  // 경계선 (2px) — 밴드 사이 2px 서피스 간격
+  svg.appendChild(el("path", { d: line("principal"), fill: "none", stroke: surface, "stroke-width": 6, "stroke-linejoin": "round" }));
+  svg.appendChild(el("path", { d: line("principal"), fill: "none", stroke: c1, "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round" }));
+  svg.appendChild(el("path", { d: line("total"), fill: "none", stroke: c2, "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round" }));
+
+  // 끝점 마커 + 직접 라벨 (총자산)
+  const last = growData[growData.length - 1];
+  svg.appendChild(el("circle", { cx: px(x1), cy: py(last.total), r: 4.5, fill: c2, stroke: surface, "stroke-width": 2 }));
+  const endLabel = el("text", { x: px(x1) + 8, y: py(last.total) + 4, "font-size": 12,
+    "font-weight": 600, fill: css("--text-primary") });
+  endLabel.textContent = fmtShort(last.total);
+  svg.appendChild(endLabel);
+
+  // 크로스헤어 + 툴팁
+  const cross = el("line", { y1: M.top, y2: H - M.bottom, stroke: css("--baseline"), "stroke-width": 1, visibility: "hidden" });
+  svg.appendChild(cross);
+  const dotT = el("circle", { r: 4, fill: c2, stroke: surface, "stroke-width": 2, visibility: "hidden" });
+  const dotP = el("circle", { r: 4, fill: c1, stroke: surface, "stroke-width": 2, visibility: "hidden" });
+  svg.appendChild(dotT); svg.appendChild(dotP);
+
+  const tip = $("tooltip");
+  const box = svg.closest(".chart-box");
+  svg.onpointermove = ev => {
+    const r = svg.getBoundingClientRect();
+    const mx = (ev.clientX - r.left) / r.width * W;
+    const age = Math.round(x0 + (mx - M.left) / (W - M.left - M.right) * (x1 - x0));
+    const d = growData.find(g => g.age === Math.min(x1, Math.max(x0, age)));
+    if (!d) return;
+    const cx = px(d.age);
+    cross.setAttribute("x1", cx); cross.setAttribute("x2", cx); cross.setAttribute("visibility", "visible");
+    dotT.setAttribute("cx", cx); dotT.setAttribute("cy", py(d.total)); dotT.setAttribute("visibility", "visible");
+    dotP.setAttribute("cx", cx); dotP.setAttribute("cy", py(d.principal)); dotP.setAttribute("visibility", "visible");
+
+    tip.textContent = "";
+    const title = document.createElement("div"); title.className = "t-title";
+    title.textContent = d.age + "세 (" + (d.age - x0) + "년차)";
+    tip.appendChild(title);
+    [["총자산", d.total, css("--text-primary")],
+     ["복리 수익", d.interest, c2],
+     ["원금", d.principal, c1]].forEach(([name, v, color]) => {
+      const row = document.createElement("div"); row.className = "row";
+      const key = document.createElement("i"); key.style.background = color;
+      const val = document.createElement("span"); val.className = "v"; val.textContent = fmtMan(v);
+      const nm = document.createElement("span"); nm.className = "n"; nm.textContent = name;
+      row.append(key, val, nm); tip.appendChild(row);
+    });
+    tip.style.display = "block";
+    const bw = box.clientWidth, tw = tip.offsetWidth;
+    let leftPx = cx / W * bw + 12;
+    if (leftPx + tw > bw) leftPx = cx / W * bw - tw - 12;
+    tip.style.left = leftPx + "px";
+    tip.style.top = "12px";
+  };
+  svg.onpointerleave = () => {
+    tip.style.display = "none";
+    cross.setAttribute("visibility", "hidden");
+    dotT.setAttribute("visibility", "hidden");
+    dotP.setAttribute("visibility", "hidden");
+  };
+}
+
+/* ---------- 표 뷰 ---------- */
+function renderTable() {
+  const wrap = $("dataTable");
+  wrap.textContent = "";
+  if (!growData.length) return;
+  const tbl = document.createElement("table");
+  const head = tbl.insertRow();
+  ["나이", "원금", "복리 수익", "총자산"].forEach(h => {
+    const th = document.createElement("th"); th.textContent = h; head.appendChild(th);
+  });
+  const every = growData.length > 12 ? 5 : 1;
+  growData.forEach((d, idx) => {
+    if (idx % every !== 0 && idx !== growData.length - 1) return;
+    const tr = tbl.insertRow();
+    [d.age + "세", fmtMan(d.principal), fmtMan(d.interest), fmtMan(d.total)]
+      .forEach(v => { const td = tr.insertCell(); td.textContent = v; });
+  });
+  wrap.appendChild(tbl);
+}
+$("btnTable").onclick = () => {
+  const t = $("dataTable");
+  const show = t.style.display !== "block";
+  t.style.display = show ? "block" : "none";
+  $("btnTable").textContent = show ? "표 닫기" : "표로 보기";
+};
+
+/* ---------- 탭 2: 필요 월 적립금 ---------- */
+function calcPmt() {
+  const p0 = num("p-p0"), goal = num("p-goal"), years = num("p-years"), rate = num("p-rate");
+  $("p-p0-hint").textContent = p0 > 0 ? "= " + fmtMan(p0) : "";
+  $("p-goal-hint").textContent = goal > 0 ? "= " + fmtMan(goal) : "";
+  if (years <= 0 || goal <= 0) { $("p-result").textContent = "—"; return; }
+  const pmt = requiredPmt(p0, goal, years, rate);
+  if (pmt === 0) {
+    $("p-result").textContent = "0원";
+    $("p-result-sub").textContent = "현재 자산만 굴려도 목표 달성!";
+  } else {
+    $("p-result").textContent = "월 " + fmtMan(pmt);
+    $("p-result-sub").textContent = years + "년간 연 " + rate + "%로 굴리면 " + fmtMan(goal) + " 달성";
+  }
+}
+
+/* ---------- 탭 3: 경제적 자유 ---------- */
+function calcFire() {
+  const living = num("f-living"), other = num("f-other"), rate = num("f-rate"), infl = num("f-infl");
+  const real = rate - infl;
+  const gap = living - other;
+  if (living <= 0 || real <= 0) {
+    $("f-result").textContent = "—";
+    $("f-result-sub").textContent = real <= 0 ? "실질 수익률이 0% 이하면 원금 보존형 인출이 불가능해요" : "";
+    delete $("f-to-pmt").dataset.goal;
+    return;
+  }
+  if (gap <= 0) {
+    $("f-result").textContent = "0원";
+    $("f-result-sub").textContent = "연금 등 기타소득만으로 생활비가 충당돼요";
+    delete $("f-to-pmt").dataset.goal;
+    return;
+  }
+  const need = gap * 12 / (real / 100);
+  $("f-result").textContent = fmtMan(need);
+  $("f-result-sub").textContent = "포트폴리오가 채울 몫 = 월 " + fmtMan(gap) + " · 실질 수익률 연 " + real.toFixed(1) + "% (수익률 " + rate + "% − 물가 " + infl + "%) 기준";
+  $("f-to-pmt").dataset.goal = Math.round(need);
+}
+$("f-to-pmt").onclick = () => {
+  const goal = $("f-to-pmt").dataset.goal;
+  if (goal) { $("p-goal").value = goal; calcPmt(); switchTab("pmt"); }
+};
+
+/* ---------- 탭 전환 & 이벤트 ---------- */
+function switchTab(name) {
+  document.querySelectorAll(".tabs button").forEach(b =>
+    b.setAttribute("aria-selected", b.dataset.tab === name ? "true" : "false"));
+  document.querySelectorAll(".panel").forEach(p =>
+    p.classList.toggle("active", p.id === "panel-" + name));
+}
+document.querySelectorAll(".tabs button").forEach(b =>
+  b.addEventListener("click", () => switchTab(b.dataset.tab)));
+
+["g-age","g-retire","g-p0","g-pmt","g-rate"].forEach(id => $(id).addEventListener("input", calcGrow));
+["p-p0","p-goal","p-years","p-rate"].forEach(id => $(id).addEventListener("input", calcPmt));
+["f-living","f-other","f-rate","f-infl"].forEach(id => $(id).addEventListener("input", calcFire));
+
+window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", drawChart);
+window.addEventListener("resize", () => { /* viewBox가 스케일 처리 */ });
+
+calcGrow(); calcPmt(); calcFire();
+</script>
+</body>
+</html>
